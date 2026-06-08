@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>节拍器 (20-600 BPM)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #0d0d1a;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+    h1 { margin: 10px 0; font-size: 20px; color: #e94560; }
+
+    /* BPM 显示 */
+    .bpm-display {
+      font-size: 64px;
+      font-weight: bold;
+      color: #e94560;
+      margin: 10px 0;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -2px;
+    }
+    .bpm-label { font-size: 14px; color: #888; margin-bottom: 10px; }
+
+    /* BPM 输入框 */
+    .bpm-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .bpm-input-row input[type="number"] {
+      width: 100px;
+      font-size: 24px;
+      text-align: center;
+      background: #16213e;
+      border: 2px solid #0f3460;
+      border-radius: 10px;
+      color: #e94560;
+      font-weight: bold;
+      padding: 8px;
+      outline: none;
+    }
+    .bpm-input-row input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+    }
+
+    /* 滑块 */
+    .slider-container {
+      width: 100%;
+      max-width: 340px;
+      margin: 10px 0;
+    }
+    input[type=range] {
+      width: 100%;
+      -webkit-appearance: none;
+      height: 8px;
+      background: #0f3460;
+      border-radius: 4px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      background: #e94560;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+    }
+
+    /* 按钮组 */
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 20px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-weight: 500;
+      min-width: 48px;
+    }
+    .btn:active { transform: scale(0.92); }
+    .btn-primary {
+      background: #e94560;
+      color: white;
+      font-size: 18px;
+      padding: 12px 40px;
+      min-width: 120px;
+    }
+    .btn-secondary {
+      background: #16213e;
+      color: #ddd;
+      border: 1px solid #0f3460;
+    }
+    .btn-small {
+      padding: 8px 12px;
+      font-size: 13px;
+      min-width: 40px;
+    }
+
+    /* 拍号 */
+    .section-label {
+      font-size: 12px;
+      color: #666;
+      margin-top: 14px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .time-sig {
+      display: flex;
+      gap: 8px;
+      margin: 6px 0;
+    }
+    .time-sig button {
+      padding: 8px 14px;
+      font-size: 14px;
+      border-radius: 8px;
+    }
+    .time-sig button.active {
+      background: #e94560;
+      border-color: #e94560;
+      color: white;
+    }
+
+    /* 节拍点 */
+    .beat-dots {
+      display: flex;
+      gap: 10px;
+      margin: 14px 0;
+      min-height: 20px;
+      align-items: center;
+      justify-content: center;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #333;
+      transition: all 0.04s;
+    }
+    .dot.active {
+      background: #e94560;
+      box-shadow: 0 0 12px rgba(233, 69, 96, 0.7);
+      transform: scale(1.4);
+    }
+    .dot.accent {
+      background: #ffd700;
+      box-shadow: 0 0 16px rgba(255, 215, 0, 0.8);
+    }
+
+    /* 摆针 */
+    .metronome-box {
+      width: 160px;
+      height: 180px;
+      position: relative;
+      margin: 14px 0;
+    }
+    .pendulum {
+      width: 3px;
+      height: 130px;
+      background: linear-gradient(to bottom, #e94560, #c73e54);
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform-origin: bottom center;
+      transform: translateX(-50%) rotate(0deg);
+      border-radius: 2px;
+    }
+    .base {
+      width: 50px;
+      height: 16px;
+      background: #16213e;
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 8px;
+      border: 2px solid #0f3460;
+    }
+
+    /* 设置项 */
+    .settings {
+      margin-top: 10px;
+      padding: 12px 16px;
+      background: #16213e;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 340px;
+    }
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #0f3460;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 14px; color: #aaa; }
+
+    /* 开关 */
+    .toggle {
+      width: 44px;
+      height: 24px;
+      background: #333;
+      border-radius: 12px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .toggle.on { background: #e94560; }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s;
+    }
+    .toggle.on::after { transform: translateX(20px); }
+
+    .hint {
+      margin-top: 16px;
+      color: #555;
+      font-size: 11px;
+      text-align: center;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎵 节拍器</h1>
+
+  <div class="bpm-display" id="bpmDisplay">120</div>
+  <div class="bpm-label">BPM</div>
+
+  <div class="bpm-input-row">
+    <button class="btn btn-secondary btn-small" onclick="adjustBpm(-10)">-10</button>
+    <button class="btn btn-secondary btn-small" onclick="adjustBpm(-1)">-1</button>
+    <input type="number" id="bpmInput" value="120" min="20" max="600" onchange="setBpm(this.value)">
+    <button class="btn btn-secondary btn-small" onclick="adjustBpm(1)">+1</button>
+    <button class="btn btn-secondary btn-small" onclick="adjustBpm(10)">+10</button>
+  </div>
+
+  <div class="slider-container">
+    <input type="range" id="bpmSlider" min="20" max="600" value="120">
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="playBtn" onclick="toggle()">开始</button>
+  </div>
+
+  <div class="section-label">拍号</div>
+  <div class="time-sig">
+    <button class="btn btn-secondary" onclick="setBeats(1, '1/1')" id="beat1_1">1/1</button>
+    <button class="btn btn-secondary" onclick="setBeats(1, '1/4')" id="beat1_4">1/4</button>
+    <button class="btn btn-secondary" onclick="setBeats(2)" id="beat2">2/4</button>
+    <button class="btn btn-secondary" onclick="setBeats(3)" id="beat3">3/4</button>
+    <button class="btn btn-secondary active" onclick="setBeats(4)" id="beat4">4/4</button>
+    <button class="btn btn-secondary" onclick="setBeats(5)" id="beat5">5/4</button>
+    <button class="btn btn-secondary" onclick="setBeats(6)" id="beat6">6/8</button>
+    <button class="btn btn-secondary" onclick="setBeats(7)" id="beat7">7/8</button>
+  </div>
+
+  <div class="beat-dots" id="beatDots"></div>
+
+  <div class="metronome-box">
+    <div class="pendulum" id="pendulum"></div>
+    <div class="base"></div>
+  </div>
+
+  <div class="settings">
+    <div class="setting-row">
+      <span class="setting-label">摆针动画</span>
+      <div class="toggle on" id="animToggle" onclick="toggleAnim()"></div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">震动反馈</span>
+      <div class="toggle on" id="vibToggle" onclick="toggleVib()"></div>
+    </div>
+  </div>
+
+  <div class="hint">
+    范围 20-600 BPM · 支持输入、滑块、按钮微调<br>
+    点击"开始"启用音频
+  </div>
+
+  <script>
+    // ========== 音频引擎 ==========
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    // ========== 状态 ==========
+    let bpm = 120;
+    let beatsPerMeasure = 4;
+    let currentBeat = 0;
+    let isPlaying = false;
+    let nextNoteTime = 0;
+    let timerID = null;
+    let animEnabled = true;
+    let vibEnabled = true;
+
+    // 调度参数
+    const lookahead = 25; // ms
+    const scheduleAheadTime = 0.1; // s
+
+    // ========== 节拍调度 ==========
+    function nextNote() {
+      const secondsPerBeat = 60.0 / bpm;
+      nextNoteTime += secondsPerBeat;
+      currentBeat = (currentBeat + 1) % beatsPerMeasure;
+    }
+
+    function scheduleNote(beatNumber, time) {
+      const isAccent = beatNumber === 0 || beatsPerMeasure === 1;
+      const gainVal = isAccent ? 0.9 : 0.55;
+      const freq = isAccent ? 1000 : 800;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(gainVal, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+      osc.start(time);
+      osc.stop(time + 0.05);
+
+      // UI 同步
+      const delay = (time - audioCtx.currentTime) * 1000;
+      setTimeout(() => {
+        updateUI(beatNumber);
+        if (vibEnabled && navigator.vibrate) {
+          navigator.vibrate(isAccent ? 18 : 8);
+        }
+      }, Math.max(0, delay));
+    }
+
+    function scheduler() {
+      while (nextNoteTime < audioCtx.currentTime + scheduleAheadTime) {
+        scheduleNote(currentBeat, nextNoteTime);
+        nextNote();
+      }
+      timerID = setTimeout(scheduler, lookahead);
+    }
+
+    // ========== UI 更新 ==========
+    function updateUI(beatIndex) {
+      document.querySelectorAll('.dot').forEach((d, i) => {
+        d.classList.toggle('active', i === beatIndex);
+        d.classList.toggle('accent', i === beatIndex && (i === 0 || beatsPerMeasure === 1));
+      });
+
+      if (animEnabled) {
+        const pendulum = document.getElementById('pendulum');
+        const angle = beatIndex % 2 === 0 ? 22 : -22;
+        pendulum.style.transition = 'none';
+        pendulum.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            pendulum.style.transition = 'transform 0.12s ease-out';
+            pendulum.style.transform = `translateX(-50%) rotate(0deg)`;
+          });
+        });
+      }
+    }
+
+    function createDots() {
+      const container = document.getElementById('beatDots');
+      container.innerHTML = '';
+      for (let i = 0; i < beatsPerMeasure; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        container.appendChild(dot);
+      }
+    }
+
+    // ========== 控制 ==========
+    function toggle() {
+      const btn = document.getElementById('playBtn');
+      if (isPlaying) {
+        clearTimeout(timerID);
+        isPlaying = false;
+        btn.textContent = '开始';
+        btn.style.background = '#e94560';
+        document.querySelectorAll('.dot').forEach(d => d.classList.remove('active', 'accent'));
+      } else {
+        if (!audioCtx) {
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        currentBeat = 0;
+        nextNoteTime = audioCtx.currentTime + 0.05;
+        isPlaying = true;
+        btn.textContent = '停止';
+        btn.style.background = '#666';
+        scheduler();
+      }
+    }
+
+    function adjustBpm(delta) {
+      setBpm(bpm + delta);
+    }
+
+    function setBpm(val) {
+      let v = parseInt(val);
+      if (isNaN(v)) return;
+      v = Math.max(20, Math.min(600, v));
+      bpm = v;
+      updateBpmDisplay();
+    }
+
+    function updateBpmDisplay() {
+      document.getElementById('bpmDisplay').textContent = bpm;
+      document.getElementById('bpmSlider').value = bpm;
+      document.getElementById('bpmInput').value = bpm;
+    }
+
+    function setBeats(n, label) {
+      beatsPerMeasure = n;
+      currentBeat = 0;
+      document.querySelectorAll('.time-sig button').forEach(b => b.classList.remove('active'));
+      if (n === 1 && label) {
+        document.getElementById('beat1_' + label.split('/')[1]).classList.add('active');
+      } else {
+        document.getElementById('beat' + n).classList.add('active');
+      }
+      createDots();
+      if (!isPlaying) {
+        document.querySelectorAll('.dot').forEach(d => d.classList.remove('active', 'accent'));
+      }
+    }
+
+    function toggleAnim() {
+      animEnabled = !animEnabled;
+      document.getElementById('animToggle').classList.toggle('on', animEnabled);
+    }
+
+    function toggleVib() {
+      vibEnabled = !vibEnabled;
+      document.getElementById('vibToggle').classList.toggle('on', vibEnabled);
+    }
+
+    // ========== 事件绑定 ==========
+    document.getElementById('bpmSlider').addEventListener('input', (e) => {
+      setBpm(e.target.value);
+    });
+
+    // 键盘快捷键
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggle();
+      } else if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        adjustBpm(1);
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        adjustBpm(-1);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        adjustBpm(10);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        adjustBpm(-10);
+      }
+    });
+
+    // 页面可见性
+    document.addEventListener('visibilitychange', () => {
+      // 网页切后台后 JS 会节流，这是浏览器限制
+    });
+
+    // 初始化
+    createDots();
+  </script>
+</body>
+</html>
